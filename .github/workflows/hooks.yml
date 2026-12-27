@@ -16,4 +16,4 @@ jobs:
     name: Hooks
     permissions:
       contents: read
-    uses: plurano/horistes/.github/workflows/hook-copy.yml@210b95ed3f46036e6e6ef5af365278fc888a5c0b # main
+    uses: plurano/horistes/.github/workflows/hook-copy.yml@96ffa7555f7a304128c6015d37c30b75432acd1f # main
