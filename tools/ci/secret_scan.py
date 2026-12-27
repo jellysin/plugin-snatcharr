@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 lusoris <lusoris@pm.me>
+# SPDX-License-Identifier: EUPL-1.2
 """Gate Gitleaks findings on fingerprint-scoped and path+rule exceptions that expire.
 
 Copied from tekmora/discord-bot tools/ci/secret_scan.py (EUPL-1.2, same author)

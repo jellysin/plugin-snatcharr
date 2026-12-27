@@ -10,3 +10,6 @@ trivy-results/
 /.claude/settings.local.json
 /.standards-receipt.json
 # END praetor private artifacts
+
+# Built documentation site
+/build/

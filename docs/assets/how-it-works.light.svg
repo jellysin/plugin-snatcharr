@@ -1,0 +1,71 @@
+<!--
+SPDX-FileCopyrightText: 2026 lusoris <lusoris@pm.me>
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 260" role="img"
+  aria-labelledby="how-it-works-title how-it-works-desc">
+  <title id="how-it-works-title">
+    Planned connection from Jellyfin server through plugin-snatcharr to SnatchArr
+  </title>
+  <desc id="how-it-works-desc">
+    Jellyfin server connects to plugin-snatcharr (dashed outline, not written yet),
+    which connects to SnatchArr for scene metadata, image-set galleries, and request
+    routing.
+  </desc>
+
+  <rect x="24" y="32" width="204" height="88" rx="12"
+    fill="#06b6d4" fill-opacity="0.15" stroke="#06b6d4" stroke-width="2" />
+  <text x="126" y="82" text-anchor="middle"
+    font-family="Inter, ui-sans-serif, sans-serif" font-size="18" font-weight="600"
+    fill="#0f172a">Jellyfin server</text>
+
+  <line x1="228" y1="76" x2="286" y2="76" stroke="#3b82f6" stroke-width="2" />
+  <polygon points="296,76 286,70 286,82" fill="#3b82f6" />
+
+  <rect x="296" y="32" width="228" height="88" rx="12"
+    fill="#3b82f6" fill-opacity="0.15" stroke="#3b82f6" stroke-width="2"
+    stroke-dasharray="8 5" />
+  <text x="410" y="68" text-anchor="middle"
+    font-family="Inter, ui-sans-serif, sans-serif" font-size="18" font-weight="600"
+    fill="#0f172a">plugin-snatcharr</text>
+  <text x="410" y="96" text-anchor="middle"
+    font-family="Inter, ui-sans-serif, sans-serif" font-size="15"
+    fill="#0f172a">not written yet</text>
+
+  <line x1="524" y1="76" x2="582" y2="76" stroke="#8b5cf6" stroke-width="2" />
+  <polygon points="592,76 582,70 582,82" fill="#8b5cf6" />
+
+  <rect x="592" y="32" width="204" height="88" rx="12"
+    fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6" stroke-width="2" />
+  <text x="694" y="82" text-anchor="middle"
+    font-family="Inter, ui-sans-serif, sans-serif" font-size="18" font-weight="600"
+    fill="#0f172a">SnatchArr</text>
+
+  <line x1="410" y1="120" x2="410" y2="178"
+    stroke="#3b82f6" stroke-width="2" stroke-dasharray="5 4" />
+  <line x1="172" y1="149" x2="648" y2="149"
+    stroke="#3b82f6" stroke-width="2" stroke-dasharray="5 4" />
+  <line x1="172" y1="149" x2="172" y2="178"
+    stroke="#3b82f6" stroke-width="2" stroke-dasharray="5 4" />
+  <line x1="648" y1="149" x2="648" y2="178"
+    stroke="#3b82f6" stroke-width="2" stroke-dasharray="5 4" />
+
+  <rect x="62" y="178" width="220" height="52" rx="10"
+    fill="#06b6d4" fill-opacity="0.15" stroke="#06b6d4" stroke-width="2" />
+  <text x="172" y="209" text-anchor="middle"
+    font-family="Inter, ui-sans-serif, sans-serif" font-size="15"
+    fill="#0f172a">scene metadata</text>
+
+  <rect x="300" y="178" width="220" height="52" rx="10"
+    fill="#3b82f6" fill-opacity="0.15" stroke="#3b82f6" stroke-width="2" />
+  <text x="410" y="209" text-anchor="middle"
+    font-family="Inter, ui-sans-serif, sans-serif" font-size="15"
+    fill="#0f172a">image-set galleries</text>
+
+  <rect x="538" y="178" width="220" height="52" rx="10"
+    fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6" stroke-width="2" />
+  <text x="648" y="209" text-anchor="middle"
+    font-family="Inter, ui-sans-serif, sans-serif" font-size="15"
+    fill="#0f172a">request routing</text>
+</svg>
