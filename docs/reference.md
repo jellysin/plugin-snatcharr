@@ -41,7 +41,7 @@ test fixtures for the C# Semgrep rules.
 - **[`SECURITY.md`][security]**: supported branches, private vulnerability reporting
   policy, and CI Trivy code-scanning note.
 - **[`REUSE.toml`][reuse-toml]**: REUSE licence annotations covering default
-  `GPL-3.0-or-later` files and `EUPL-1.2` JSON overrides.
+  `GPL-3.0-or-later` files, `EUPL-1.2` JSON and stylesheet overrides, and `OFL-1.1` fonts.
 - **[`LICENSE`][license]**: root `GPL-3.0-or-later` text; `LICENSES/` holds
   `GPL-3.0-or-later.txt`, `OFL-1.1.txt` and [`EUPL-1.2.txt`][eupl].
 - **[`CHANGELOG.md`][changelog]**: release-please changelog, paired with
@@ -85,8 +85,9 @@ Covers CI, scanner, hook, and governance tooling copied from
     `.config/reuse/requirements.txt`.
   - `.agents/skills/adhd-format/SKILL.md`, `.agents/skills/caveman/SKILL.md`, and
     `.agents/skills/social-text/SKILL.md` (mirrored under `.claude/skills/`).
-- **Site stylesheet**: `docs/stylesheets/site.css` is copied from the documentation of
-  `vidiko/vmafx` (same author) and keeps `EUPL-1.2`.
+- **Site stylesheets**: The `docs/stylesheets/**` override covers `site.css` from
+  `vidiko/vmafx` and `material-commands.css` from `plurano/design-system`.
+  Both use `EUPL-1.2`.
 - **Full text**: [`LICENSES/EUPL-1.2.txt`][eupl].
 
 ### `OFL-1.1`

@@ -1,6 +1,5 @@
 # Documentation site, published by .github/workflows/pages.yml.
-# Build: python3 -m venv build/docs-venv && build/docs-venv/bin/pip install
-# --require-hashes -r .config/docs/requirements.txt && build/docs-venv/bin/mkdocs build --strict
+# For a local build, use the pinned checker checkout and dependency lock in that workflow.
 site_name: JellySin SnatchArr
 site_url: https://jellysin.github.io/plugin-snatcharr/
 site_description: A planned Jellyfin server plugin that connects Jellyfin to SnatchArr.
