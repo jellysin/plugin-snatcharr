@@ -19,7 +19,8 @@ currently in the tree sit under `tools/ci/semgrep/testdata/` and serve only as p
 test fixtures for the C# Semgrep rules.
 
 - **`docs/`**: site pages ([Home](index.md), [Get started](get-started.md),
-  [Design](design.md), [Status](status.md)), SVG diagrams in `docs/assets/`, and
+  [Design](design.md), [Status](status.md) and this reference), `docs/stylesheets/`,
+  fonts in `docs/assets/fonts/`, SVG diagrams in `docs/assets/`, and
   append-only local decision records in `docs/adr/`.
 - **[`Makefile`][makefile]**: verification entrypoints (`verify-all`,
   `governance-verify`, `ci-scripts-verify`, and `workflows-lint`).
@@ -28,9 +29,9 @@ test fixtures for the C# Semgrep rules.
 - **`tools/ci/`**: Gitleaks, Semgrep, Trivy, workflow-pin (`actionlint` and `zizmor`),
   and CI aggregate status scripts alongside their planted test suites.
 - **`.github/`**: GitHub Actions workflows (`ci.yml`, `reuse.yml`, `hooks.yml`,
-  `release-please.yml`), pull request template, and `main` branch ruleset.
+  `release-please.yml`, `pages.yml`), pull request template, and `main` branch ruleset.
 - **`.config/`**: commit-message hook and tests, Lefthook and Praetor launchers,
-  archetypes, issue labels, and hashed `reuse` requirements.
+  documentation overrides, archetypes, issue labels, and hashed `reuse` requirements.
 - **[`AGENTS.md`][agents]**: canonical agent operating harness; compiles into
   `CLAUDE.md`, `.claude/`, `.codex/`, `.gemini/`, `.agents/`, and `.paperclip/`.
 - **[`.standards.yaml`][standards]**: declared Praetor repository profile, branch
@@ -42,7 +43,7 @@ test fixtures for the C# Semgrep rules.
 - **[`REUSE.toml`][reuse-toml]**: REUSE licence annotations covering default
   `GPL-3.0-or-later` files and `EUPL-1.2` JSON overrides.
 - **[`LICENSE`][license]**: root `GPL-3.0-or-later` text; `LICENSES/` holds
-  `GPL-3.0-or-later.txt` and [`EUPL-1.2.txt`][eupl].
+  `GPL-3.0-or-later.txt`, `OFL-1.1.txt` and [`EUPL-1.2.txt`][eupl].
 - **[`CHANGELOG.md`][changelog]**: release-please changelog, paired with
   `release-please-config.json`, `.release-please-manifest.json`, and `renovate.json`.
 
@@ -74,7 +75,7 @@ Covers CI, scanner, hook, and governance tooling copied from
   `release-please-config.json` carry `precedence = "override"` with `EUPL-1.2` because
   JSON files cannot hold comments.
 - **Explicit SPDX headers**:
-  - `tools/ci/gitleaks_scan.sh`, `tools/ci/semgrep_scan.py`,
+  - `tools/ci/gitleaks_scan.sh`, `tools/ci/secret_scan.py`, `tools/ci/semgrep_scan.py`,
     `tools/ci/semgrep_scan_test.sh`, `tools/ci/status.sh`, `tools/ci/status_test.sh`,
     `tools/ci/tool-versions.env`, `tools/ci/trivy_scan.py`,
     `tools/ci/trivy_scan_test.py`, `tools/ci/workflow-check.sh`,
@@ -99,6 +100,8 @@ Each adapted skill directory under `.agents/skills/` and `.claude/skills/` carri
 upstream MIT `LICENSE` notice alongside the adapted `EUPL-1.2` `SKILL.md` file.
 
 ## Credits
+
+- The scanner in `tools/ci/secret_scan.py` comes from `tekmora/discord-bot` at commit `70642249`. Its source header records the earlier Last.fm implementation.
 
 - **[jellyfin/jellyfin-plugin-template][template]** at commit `c93225a0` (`GPL-3.0`, by
   the Jellyfin contributors): source of [`LICENSE`][license] and the template layout

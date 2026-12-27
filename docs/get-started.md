@@ -68,13 +68,13 @@ make verify-all
    (`tools/ci/status_test.sh` and `tools/ci/status.sh mirror .github/workflows/ci.yml`),
    the Semgrep wrapper (`tools/ci/semgrep_scan_test.sh`), and the Trivy wrapper
    (`tools/ci/trivy_scan_test.py` and `python3 -I -m py_compile` on the Python scan
-   scripts). Requires POSIX `sh` and `python3`; needs no container image.
+   scripts). Requires POSIX `sh`, `python3`, `jq`, `awk` and Git. No container image is needed.
 
 ### Additional checks
 
 - **Workflow linting (`make workflows-lint`)**: runs `tools/ci/workflow-check_test.sh`
   and `tools/ci/workflow-check.sh` (`actionlint` and `zizmor` action-pin checks). This
-  target is separate from `make verify-all` because it needs `bash`, Docker, network
+  target is separate from `make verify-all` because it needs `bash`, `jq`, Python 3 with `venv`, Docker, network
   access, and a read-only `GH_TOKEN`; the `workflows` job in
   [`.github/workflows/ci.yml`][ci] runs it on pull requests.
 - **Licence checks (`reuse lint`)**: [`REUSE.toml`][reuse-toml] and per-file SPDX

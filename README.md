@@ -140,7 +140,7 @@ licence covers the plugin code and everything written for this repository.
   CI, scanner, and commit-message tooling is copied from
   [lusoris/SnatchArr](https://github.com/lusoris/SnatchArr) at commit `86dc3376` and
   keeps its `EUPL-1.2` licence (same author; see [REUSE.toml](REUSE.toml) and per-file
-  headers, verified by `reuse lint` on every pull request). `LICENSES/` holds both
+  headers, verified by `reuse lint` on every pull request). `LICENSES/` holds the GPL, EUPL and OFL
   licence texts; see [docs/reference.md](docs/reference.md) for the per-file mapping
   and skill credits.
 
@@ -148,7 +148,7 @@ licence covers the plugin code and everything written for this repository.
 [tmpl]: https://github.com/jellyfin/jellyfin-plugin-template
 
 <!-- praetor:readme-governance:start -->
-![HISS Adopted][praetor-hiss-badge]
+[![HISS Adopted][praetor-hiss-badge]][praetor-hiss-agents]
 
 Praetor manages this repository's declared governance policy. This managed
 block records adoption state; it is not a verification certificate.
@@ -166,4 +166,5 @@ generated agent context against `AGENTS.md`.
 1 recorded infraction; audit forbids growth.
 
 [praetor-hiss-badge]: https://img.shields.io/badge/Standards-HISS%20Adopted%20(1%20baselined)-yellow
+[praetor-hiss-agents]: https://github.com/jellysin/plugin-snatcharr/blob/HEAD/AGENTS.md
 <!-- praetor:readme-governance:end -->

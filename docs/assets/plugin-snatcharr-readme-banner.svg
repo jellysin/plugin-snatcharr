@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 lusoris <lusoris@pm.me>
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" width="1200" height="120" role="img" aria-label="JellySin SnatchArr: A planned Jellyfin server plugin that connects Jellyfin to SnatchArr.">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -31,7 +36,7 @@
   <text x="44" y="74" font-family="ui-sans-serif,Segoe UI,Helvetica,Arial,sans-serif"
         font-size="52" font-weight="700" fill="#f8fafc" letter-spacing="-1">plugin-snatcharr<tspan fill="url(#accent)">.</tspan></text>
   <g font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="#94a3b8">
-    <text x="490" y="52">Jellyfin 12 · Plugin · Planned</text>
+    <text x="490" y="52">Jellyfin · Plugin · Planned</text>
     <text x="490" y="76">Scene metadata · Galleries · Requests</text>
   </g>
 </svg>
