@@ -99,9 +99,9 @@ first_steps() {
   ' "$1"
 }
 
-# status_steps FILE: the steps of the status job, word for word. A line that starts with # stays,
-# because inside allowed-skips it is text and no comment. A full commit sha after the action, with
-# or without a version comment, reads as PIN.
+# status_steps FILE: the steps of the status job, word for word. A # line indented deeper than the
+# keys of the job stays, because inside allowed-skips it is text and no comment. A full commit sha
+# after the action, with or without a version comment, reads as PIN.
 status_steps() {
   awk '
     /^[^[:space:]#]/ { in_status = 0 }
