@@ -86,7 +86,7 @@ Covers CI, scanner, hook, and governance tooling copied from
   - `.agents/skills/adhd-format/SKILL.md`, `.agents/skills/caveman/SKILL.md`, and
     `.agents/skills/social-text/SKILL.md` (mirrored under `.claude/skills/`).
 - **Site stylesheets**: The `docs/stylesheets/**` override covers `site.css` from
-  `vidiko/vmafx` and `material-commands.css` from `plurano/design-system`.
+  `vidiko/vmafx` and `material-commands.css` from `plurano/lineamentum`.
   Both use `EUPL-1.2`.
 - **Full text**: [`LICENSES/EUPL-1.2.txt`][eupl].
 
