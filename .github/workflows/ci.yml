@@ -89,7 +89,7 @@ jobs:
       - name: Replay the rule fixtures, then scan the tracked C# files
         # No rule pack is fetched from the registry; the fixtures sit in tools/ci/semgrep/testdata.
         env:
-          SEMGREP_IMAGE: semgrep/semgrep:1.180.0@sha256:529ee8a277ec8adc5b534d7c74eea0a47e9de21d62852b6ba7ac6ba9566845c3
+          SEMGREP_IMAGE: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
         run: |
           set -euo pipefail
           docker pull --quiet "$SEMGREP_IMAGE"
@@ -108,7 +108,7 @@ jobs:
       - name: Scan the tracked files
         # HIGH and CRITICAL findings with a fix fail the job; no .trivyignore is read.
         env:
-          TRIVY_IMAGE: mirror.gcr.io/aquasec/trivy:0.75.0@sha256:af6acf9a6b85dfe389a1941505c0ce9efef52a4719635e1a962f022a3d855daa
+          TRIVY_IMAGE: mirror.gcr.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
         run: |
           set -euo pipefail
           docker pull --quiet "$TRIVY_IMAGE"
