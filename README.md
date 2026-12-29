@@ -112,8 +112,9 @@ sign-off. Run `make verify-all` locally before opening a pull request.
 
 ## Roadmap and releases
 
-No installable plugin release exists yet ([CHANGELOG.md](CHANGELOG.md) records `0.1.0`
-for initial licence documentation only). Planned implementation slices are tracked in
+No installable plugin release exists yet; the releases recorded in
+[CHANGELOG.md](CHANGELOG.md) so far cover repository documentation only. Planned
+implementation slices are tracked in
 [GitHub Milestones](https://github.com/jellysin/plugin-snatcharr/milestones) alongside
 [ADR-0028][adr28] and summarized in [docs/status.md](docs/status.md).
 

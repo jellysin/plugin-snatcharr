@@ -36,8 +36,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 - **SnatchArr integration features**: adult scene metadata fetching, image-set
   galleries, request routing, and Jellyfin plugin settings screens are not written yet.
 - **Installable releases**: no compiled plugin package or Jellyfin repository manifest
-  has been released. [`CHANGELOG.md`][changelog] records `0.1.0` (2026-10-27) for
-  initial repository licence documentation only, not an installable Jellyfin plugin.
+  has been released. The releases recorded in [`CHANGELOG.md`][changelog] so far cover
+  repository documentation only, not an installable Jellyfin plugin.
 
 ## Where planned work lives
 

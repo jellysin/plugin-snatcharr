@@ -29,7 +29,8 @@ test fixtures for the C# Semgrep rules.
 - **`tools/ci/`**: Gitleaks, Semgrep, Trivy, workflow-pin (`actionlint` and `zizmor`),
   and CI aggregate status scripts alongside their planted test suites.
 - **`.github/`**: GitHub Actions workflows (`ci.yml`, `reuse.yml`, `hooks.yml`,
-  `release-please.yml`, `pages.yml`), pull request template, and `main` branch ruleset.
+  `release-please.yml`, `prepare-release.yml`, `release.yml`, `build-signed.yml`,
+  `pages.yml`), pull request template, and `main` branch ruleset.
 - **`.config/`**: commit-message hook and tests, Lefthook and Praetor launchers,
   documentation overrides, archetypes, issue labels, and hashed `reuse` requirements.
 - **[`AGENTS.md`][agents]**: canonical agent operating harness; compiles into
@@ -45,7 +46,21 @@ test fixtures for the C# Semgrep rules.
 - **[`LICENSE`][license]**: root `GPL-3.0-or-later` text; `LICENSES/` holds
   `GPL-3.0-or-later.txt`, `OFL-1.1.txt` and [`EUPL-1.2.txt`][eupl].
 - **[`CHANGELOG.md`][changelog]**: release-please changelog, paired with
-  `release-please-config.json`, `.release-please-manifest.json`, and `renovate.json`.
+  `version.txt`, `release-please-config.json`, `.release-please-manifest.json`, and
+  `renovate.json`.
+
+### Release flow
+
+Releases run through the pinned workflows and actions in
+[`jellysin/release-helper`][release-helper]. Merging a `release-please` pull request
+into `main` without an existing tag causes `.github/workflows/release-please.yml` to
+dispatch `.github/workflows/prepare-release.yml`, which tags the merge commit, creates
+an unpublished draft GitHub Release from [`CHANGELOG.md`][changelog], and dispatches
+`.github/workflows/release.yml` on that tag. The release workflow runs
+`.github/workflows/ci.yml` on the tag, calls `.github/workflows/build-signed.yml` to
+package the source archive and SPDX SBOM, sign the release artifacts with Cosign, and
+record build provenance and SBOM attestations, and then verifies the signatures and
+attestations before publishing the draft release.
 
 ## Licences by file
 
@@ -127,6 +142,7 @@ upstream MIT `LICENSE` notice alongside the adapted `EUPL-1.2` `SKILL.md` file.
 [horistes]: https://github.com/plurano/horistes
 [license]: https://github.com/jellysin/plugin-snatcharr/blob/main/LICENSE
 [makefile]: https://github.com/jellysin/plugin-snatcharr/blob/main/Makefile
+[release-helper]: https://github.com/jellysin/release-helper
 [reuse-toml]: https://github.com/jellysin/plugin-snatcharr/blob/main/REUSE.toml
 [rw]: https://github.com/jellysin/plugin-snatcharr/blob/main/.github/workflows/reuse.yml
 [security]: https://github.com/jellysin/plugin-snatcharr/blob/main/SECURITY.md
