@@ -6,7 +6,7 @@
 #
 #   tools/ci/status.sh WORKFLOW
 #
-# Exit status: 0 passed, 1 refused, 2 usage. Needs awk.
+# Exit status: 0 passed, 1 refused, 2 usage. Needs awk and grep.
 set -eu
 
 COMMITS_IF="github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'"
@@ -52,7 +52,7 @@ job_errors() {
     !in_jobs || /^[[:space:]]*(#|$)/ { next }
     /^  [A-Za-z0-9_-]+:$/ { job = substr($0, 3, length($0) - 3); key = ""; next }
     # Nested lines need a parent key. Names and conditions have no children.
-    /^     / && key != "" && !/^ *\t/ {
+    /^     / && key != "" {
       if (key == "name" || key == "if") print "job " job ": " key " must be one line"
       next
     }
@@ -177,9 +177,26 @@ expected_if() {
   esac
 }
 
+# Refuse a workflow that holds a byte outside printable ASCII and name the line.
+plain_ascii() {
+  # Strip the matched bytes before the shell reads them. Grep exits 1 for no match.
+  wf_line="$({
+    LC_ALL=C grep -an -m 1 -- '[^ -~]' "$1" || [ "$?" -eq 1 ] || echo error
+  } | LC_ALL=C cut -d: -f1)"
+  case "$wf_line" in
+    '') ;;
+    error) return 1 ;;
+    *)
+      printf 'line %s: only plain ASCII text is read\n' "$wf_line" >&2
+      return 1
+      ;;
+  esac
+}
+
 # Compare the status job and check each job against its rule.
 check_workflow() {
   wf_file="$1"
+  plain_ascii "$wf_file" || return 1
   wf_jobs="$(workflow_jobs "$wf_file")"
   wf_needs="$(status_job "$wf_file" needs)"
   wf_rc=0

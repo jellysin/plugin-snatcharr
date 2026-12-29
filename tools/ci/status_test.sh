@@ -133,9 +133,21 @@ refuses "unknown job key" "$UNREADABLE     extra:" \
   '{ print } /^  trivy:$/ { print "    extra: true" }'
 refuses "six spaces before the first job key" "$UNREADABLE       name: Trivy" \
   '/^  trivy:$/,/^  status:$/ { sub(/^    /, "      ") } { print }'
-refuses "tab before a job key" "$UNREADABLE" \
+ASCII="only plain ASCII text is read"
+TRIVY_LINE="$(awk '/^    name: Trivy / { print NR; exit }' "$WORKFLOW")"
+refuses "carriage return in a job name" "line $TRIVY_LINE: $ASCII" \
+  '/^    name: Trivy / { printf "    name: Trivy\015    continue-on-error: true\n"; next } { print }'
+refuses "carriage return in a comment" "line $TRIVY_LINE: $ASCII" \
+  '/^    name: Trivy / { printf "    # x\015    continue-on-error: true\n" } { print }'
+refuses "U+0085 in a job name" "line $TRIVY_LINE: $ASCII" \
+  '/^    name: Trivy / { printf "    name: Trivy\302\205    continue-on-error: true\n"; next } { print }'
+refuses "U+2028 in a comment" "line $TRIVY_LINE: $ASCII" \
+  '/^    name: Trivy / { printf "    # x\342\200\250    continue-on-error: true\n" } { print }'
+refuses "tab in a job name" "line $TRIVY_LINE: $ASCII" \
+  '/^    name: Trivy / { printf "    name: Trivy\011scan\n"; next } { print }'
+refuses "tab before a job key" "$ASCII" \
   '{ print } /^  trivy:$/ { print "\tenv: {}" }'
-refuses "tab after indentation spaces" "$UNREADABLE" \
+refuses "tab after indentation spaces" "$ASCII" \
   '{ sub(/^      contents: read$/, "      \tcontents: read"); print }'
 refuses "one space before a job key" "$UNREADABLE  env:" \
   '{ print } /^  trivy:$/ { print " env: {}" }'
