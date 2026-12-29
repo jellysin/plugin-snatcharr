@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 lusoris <lusoris@pm.me>
 # SPDX-License-Identifier: EUPL-1.2
 #
-# Holds the CI workflow and its "CI success" job (re-actors/alls-green) to the rule table below.
+# Check the workflow against the rule table and compare the entire "CI success" job.
 #
 #   tools/ci/status.sh WORKFLOW
 #
@@ -20,7 +20,7 @@ commits commits'
 
 DRAFT_STEP='Stop on a draft pull request'
 
-# workflow_jobs FILE: "<job>|<job-level if expression>" per job of the workflow.
+# Print each job and its condition, joined by a pipe.
 workflow_jobs() {
   awk '
     /^jobs:$/ { in_jobs = 1; next }
@@ -48,29 +48,26 @@ workflow_jobs() {
   ' "$1"
 }
 
-# masked_jobs FILE: each job with a job-level continue-on-error. The status job would read such a
-# job as a success after it failed. On a single step the key stays allowed.
-masked_jobs() {
+# Report unreadable keys, copies of the required check name and jobs that mask failures.
+job_errors() {
   awk '
     /^jobs:$/ { in_jobs = 1; next }
     /^[^[:space:]#]/ { in_jobs = 0 }
-    in_jobs && /^  [A-Za-z0-9_-]+:$/ { job = substr($0, 3, length($0) - 3); next }
-    in_jobs && /^    ["\047]?continue-on-error["\047]?[[:space:]]*:/ { print job }
+    !in_jobs { next }
+    /^  [A-Za-z0-9_-]+:$/ { job = substr($0, 3, length($0) - 3); in_name = 0; next }
+    /^  [^ #]/ || /^    ["\047](name|if)["\047][[:space:]]*:/ { print "jobs: unreadable line: " $0 }
+    job == "status" { next }
+    /^    [^ ]/ { in_name = /^    name[[:space:]]*:/ }
+    in_name && /CI success/ {
+      print "job " job ": only the status job may be called CI success"
+    }
+    /^    ["\047]?continue-on-error["\047]?[[:space:]]*:/ {
+      print "job " job ": continue-on-error hides its failure from the status job"
+    }
   ' "$1"
 }
 
-# status_needs FILE: the jobs the status job needs, one per line.
-status_needs() {
-  awk '
-    /^  [A-Za-z0-9_-]+:$/ { in_status = ($0 == "  status:"); in_needs = 0; next }
-    in_status && /^    needs:$/ { in_needs = 1; next }
-    in_needs && /^      - / { print substr($0, 9); next }
-    in_needs && /^[[:space:]]*#/ { next }
-    { in_needs = 0 }
-  ' "$1"
-}
-
-# first_steps FILE: "<job>|<name of its first step>" per job of the workflow.
+# Print each job and its first step, joined by a pipe.
 first_steps() {
   awk -v draft_step="$DRAFT_STEP" '
     /^jobs:$/ { in_jobs = 1; next }
@@ -99,29 +96,45 @@ first_steps() {
   ' "$1"
 }
 
-# status_steps FILE: the steps of the status job, word for word. A # line indented deeper than the
-# keys of the job stays, because inside allowed-skips it is text and no comment. A full commit sha
-# after the action, with or without a version comment, reads as PIN.
-status_steps() {
-  awk '
-    /^[^[:space:]#]/ { in_status = 0 }
-    /^  [A-Za-z0-9_-]+:$/ { in_status = ($0 == "  status:"); in_steps = 0; next }
-    /^  #/ || /^    #/ || !in_status { next }
-    /^    [^[:space:]]/ { in_steps = ($0 == "    steps:") }
-    in_steps && /^        uses: / {
-      sub(/ # [^ ]+$/, "")
-      if (match($0, /@[0-9a-f]+$/) && RLENGTH == 41) $0 = substr($0, 1, RSTART) "PIN"
-      else print "expected a full commit SHA"
+# Print the status job with markers for its needs list and full action pin.
+# In needs mode print just the job IDs for the rule table.
+status_job() {
+  awk -v mode="${2:-job}" '
+    /^jobs:$/ { in_jobs = 1; next }
+    /^[^[:space:]#]/ { in_jobs = 0 }
+    !in_jobs { next }
+    /^  [A-Za-z0-9_-]+:$/ { in_status = ($0 == "  status:") }
+    !in_status { next }
+    in_needs && /^      - [A-Za-z0-9_-]+$/ {
+      if (mode == "needs") print substr($0, 9)
+      else if (in_needs == 1) print "      - JOBS"
+      in_needs = 2
+      next
     }
-    in_steps { print }
+    { in_needs = ($0 == "    needs:") }
+    mode == "needs" { next }
+    /^[[:space:]]*$/ { blanks = blanks $0 "\n"; next }
+    /^        uses: re-actors\/alls-green@/ {
+      ref = substr($0, index($0, "@") + 1); sub(/ # [^ ]+$/, "", ref)
+      if (length(ref) == 40 && ref ~ /^[0-9a-f]+$/) $0 = substr($0, 1, index($0, "@")) "PIN"
+      else invalid = 1
+    }
+    { printf "%s%s\n", blanks, $0; blanks = "" }
+    END { if (invalid) exit 1 }
   ' "$1"
 }
 
-# expected_steps: the steps the rule table stands for. A job may be skipped only when its own
-# condition is false, so each conditional job has one line. The form "cond && '' || job" would
-# always allow the skip, because an empty string counts as false.
-expected_steps() {
+# Print the required job. Each conditional job may skip only when its condition is false.
+expected_job() {
   cat <<'EOF'
+  status:
+    name: CI success
+    if: always()
+    needs:
+      - JOBS
+    permissions: {}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
     steps:
       - name: Check every job result
         uses: re-actors/alls-green@PIN
@@ -137,7 +150,7 @@ $RULES
 EOF
 }
 
-# expected_if ON: the job-level condition a rule stands for.
+# Print the job condition for a rule.
 expected_if() {
   case "$1" in
     always) echo "" ;;
@@ -151,24 +164,20 @@ expected_if() {
   esac
 }
 
+# Compare the status job and check each job against its rule.
 check_workflow() {
   wf_file="$1"
   wf_jobs="$(workflow_jobs "$wf_file")"
-  wf_needs="$(status_needs "$wf_file")"
+  wf_needs="$(status_job "$wf_file" needs)"
   wf_rc=0
-  if ! printf '%s\n' "$wf_jobs" | grep -qx 'status|always()'; then
-    echo "status: must run with \"if: always()\"" >&2
+  wf_errors="$(job_errors "$wf_file")"
+  if [ -n "$wf_errors" ]; then
+    printf '%s\n' "$wf_errors" >&2
     wf_rc=1
   fi
-  wf_masked="$(masked_jobs "$wf_file")"
-  if [ -n "$wf_masked" ]; then
-    printf '%s\n' "$wf_masked" | sed 's/.*/job &: continue-on-error hides its failure from the status job/' >&2
-    wf_rc=1
-  fi
-  wf_got="$(status_steps "$wf_file")"
-  wf_want="$(expected_steps)"
-  if [ "$wf_got" != "$wf_want" ]; then
-    printf 'status: the steps differ from the rule table\nexpected:\n%s\nfound:\n%s\n' "$wf_want" "$wf_got" >&2
+  wf_want="$(expected_job)"
+  if ! wf_got="$(status_job "$wf_file")" || [ "$wf_got" != "$wf_want" ]; then
+    printf 'status: the job differs from the rule table\nexpected:\n%s\nfound:\n%s\n' "$wf_want" "$wf_got" >&2
     wf_rc=1
   fi
   wf_steps="$(first_steps "$wf_file")"

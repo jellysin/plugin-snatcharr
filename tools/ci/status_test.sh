@@ -2,8 +2,7 @@
 # SPDX-FileCopyrightText: 2026 lusoris <lusoris@pm.me>
 # SPDX-License-Identifier: EUPL-1.2
 #
-# Planted cases for status.sh: the CI workflow against the rule table, unchanged and with
-# one defect planted at a time.
+# Check the CI workflow, then plant one defect at a time in a copy.
 #
 #   tools/ci/status_test.sh
 #
@@ -18,7 +17,7 @@ trap 'rm -rf "$WORK"' EXIT
 accepted=0
 refused=0
 
-# refuses NAME NEEDLE AWK_PROGRAM: the workflow with one planted edit must be refused.
+# Plant an edit with awk and check the refusal message.
 refuses() {
   awk "$3" "$WORKFLOW" > "$WORK/ci.yml"
   if cmp -s "$WORKFLOW" "$WORK/ci.yml"; then
@@ -54,6 +53,13 @@ sh "$HERE/status.sh" "$WORK/ci.yml" > /dev/null
 accepted=$((accepted + 1))
 echo "ok   a version comment after the pinned sha"
 
+# The action pin needs no version comment. Blank lines at the end of jobs are ignored.
+awk '/^        uses: re-actors\/alls-green@/ { sub(/ # .*/, "") }
+     { print } END { print ""; print "run-name: CI" }' "$WORKFLOW" > "$WORK/ci.yml"
+sh "$HERE/status.sh" "$WORK/ci.yml" > /dev/null
+accepted=$((accepted + 1))
+echo "ok   bare action pin and a blank line before the next top-level key"
+
 refuses "job dropped from the needs of status" "job trivy: not needed by the status job" \
   '!/^      - trivy$/'
 refuses "job that is not in the rule table" "job stray: no rule in tools/ci/status.sh" \
@@ -61,8 +67,35 @@ refuses "job that is not in the rule table" "job stray: no rule in tools/ci/stat
 refuses "filter put on the workflows job" \
   "job workflows: the workflow does not carry the condition of its rule (always)" \
   '{ print } /^    name: Workflows / { print "    if: github.event_name == \047push\047" }'
-refuses "status no longer runs always" 'status: must run with "if: always()"' \
+JOB="status: the job differs from the rule table"
+refuses "status no longer runs always" "$JOB" \
   '{ sub(/^    if: always\(\)$/, "    if: success()"); print }'
+refuses "status condition continues on the next line" "$JOB" \
+  '{ print } /^    if: always\(\)$/ { print "      && false" }'
+refuses "status runs in a container" "$JOB" \
+  '{ print } /^  status:$/ { print "    container: ghcr.io/example/image:latest" }'
+refuses "status runs on a self-hosted runner" "$JOB" \
+  '/^  status:$/ { status = 1 } status { sub(/^    runs-on:.*/, "    runs-on: self-hosted") } { print }'
+refuses "status sets BASH_ENV" "$JOB" \
+  '{ print } /^  status:$/ { print "    env:"; print "      BASH_ENV: x" }'
+refuses "a needed job takes the name of status" "job trivy: only the status job may be called CI success" \
+  '{ sub(/^    name: CI success$/, "    name: Other"); sub(/^    name: Trivy .*/, "    name: CI success"); print }'
+refuses "a quoted job name contains CI success" "job trivy: only the status job may be called CI success" \
+  '{ sub(/^    name: Trivy .*/, "    name: \"Other CI success check\""); print }'
+refuses "CI success in a folded job name" "job trivy: only the status job may be called CI success" \
+  '/^    name: Trivy / { print "    name: >-"; print "      CI success"; next } { print }'
+refuses "comment inside status" "$JOB" \
+  '{ print } /^  status:$/ { print "    # Comment" }'
+refuses "blank line inside status" "$JOB" \
+  '{ print } /^  status:$/ { print "" }'
+refuses "quoted job key" 'jobs: unreadable line:   "stray":' \
+  '/^jobs:$/ { print; print "  \"stray\":"; next } { print }'
+refuses "job key with a trailing comment" 'jobs: unreadable line:   stray: # extra' \
+  '/^jobs:$/ { print; print "  stray: # extra"; next } { print }'
+refuses "quoted job-level if" 'jobs: unreadable line:     "if": false' \
+  '{ print } /^  trivy:$/ { print "    \"if\": false" }'
+refuses "quoted job-level name" "jobs: unreadable line:     'name': Other" \
+  '{ sub(/^    name: Trivy .*/, "    \047name\047: Other"); print }'
 refuses "commits condition differs from the rule table" \
   "job commits: the workflow does not carry the condition of its rule (commits)" \
   '/^    if: github.event_name == / { print "    if: github.event_name == \047pull_request\047"; next } { print }'
@@ -94,40 +127,39 @@ refuses "continue-on-error on a needed job" \
   "job trivy: continue-on-error hides its failure from the status job" \
   '{ print } /^  trivy:$/ { print "    continue-on-error: true" }'
 refuses "quoted continue-on-error on the status job" \
-  "job status: continue-on-error hides its failure from the status job" \
+  "$JOB" \
   '{ print } /^  status:$/ { print "    \"continue-on-error\": true" }'
-STEPS="status: the steps differ from the rule table"
-refuses "commits missing in allowed-skips" "$STEPS" \
+refuses "commits missing in allowed-skips" "$JOB" \
   '!/\047commits,\047/'
-refuses "commits listed twice in allowed-skips" "$STEPS" \
+refuses "commits listed twice in allowed-skips" "$JOB" \
   '/\047commits,\047/ { print } { print }'
-refuses "workflows added to allowed-skips" "$STEPS" \
+refuses "workflows added to allowed-skips" "$JOB" \
   '{ print } /\047commits,\047/ { print "            \044{{ !(github.event_name == \047push\047) && \047workflows,\047 || \047\047 }}" }'
-refuses "unknown job in allowed-skips" "$STEPS" \
+refuses "unknown job in allowed-skips" "$JOB" \
   '{ print } /\047commits,\047/ { print "            \044{{ !(github.event_name == \047push\047) && \047stray,\047 || \047\047 }}" }'
-refuses "trap form in allowed-skips" "$STEPS" \
+refuses "trap form in allowed-skips" "$JOB" \
   '/\047commits,\047/ { sub(/!\(/, "("); sub(/&& \047commits,\047 \|\| \047\047/, "\\&\\& \047\047 || \047commits,\047") } { print }'
-refuses "condition in allowed-skips differs from the job" "$STEPS" \
+refuses "condition in allowed-skips differs from the job" "$JOB" \
   '/\047commits,\047/ { sub(/!= \047Bot\047/, "== \047Bot\047") } { print }'
-refuses "other text in allowed-skips" "$STEPS" \
+refuses "other text in allowed-skips" "$JOB" \
   '{ print } /\047commits,\047/ { print "            extra" }'
-refuses "job behind a # in allowed-skips" "$STEPS" \
+refuses "job behind a # in allowed-skips" "$JOB" \
   '{ print } /\047commits,\047/ { print "            # trivy," }'
-refuses "action pinned to a tag" "$STEPS" \
+refuses "action pinned to a tag" "$JOB" \
   '{ sub(/re-actors\/alls-green@[0-9a-f]+( *#.*)?$/, "re-actors/alls-green@v1.3.0"); print }'
-refuses "literal PIN in place of a commit" "$STEPS" \
+refuses "literal PIN in place of a commit" "$JOB" \
   '{ sub(/re-actors\/alls-green@.*/, "re-actors/alls-green@PIN"); print }'
-refuses "extra step after a comment" "$STEPS" \
+refuses "extra step after a comment" "$JOB" \
   '{ print } /&& \047commits,\047/ { print "    # Another step"; print "      - run: exit 1" }'
-refuses "action pinned to a shortened commit" "$STEPS" \
+refuses "action pinned to a shortened commit" "$JOB" \
   '{ sub(/re-actors\/alls-green@[0-9a-f]+/, "re-actors/alls-green@b5b5b37"); print }'
-refuses "action replaced by another" "$STEPS" \
+refuses "action replaced by another" "$JOB" \
   '{ sub(/re-actors\/alls-green@/, "someone/alls-green@"); print }'
-refuses "allowed-failures: trivy added" "$STEPS" \
+refuses "allowed-failures: trivy added" "$JOB" \
   '{ print } /^          jobs: \$\{\{ toJSON\(needs\) \}\}$/ { print "          allowed-failures: trivy" }'
-refuses "jobs: line removed" "$STEPS" \
+refuses "jobs: line removed" "$JOB" \
   '!/^          jobs: /'
-refuses "extra step before the action" "$STEPS" \
+refuses "extra step before the action" "$JOB" \
   '/^  status:$/ { in_status = 1 } in_status && /^    steps:$/ { print; print "      - *checkout"; next } { print }'
 
 echo "status check: $accepted accepted, $refused refused"
