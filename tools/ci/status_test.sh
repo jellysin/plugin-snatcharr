@@ -90,6 +90,12 @@ refuses "reusable workflow ref is a short sha" \
   'job commits: the first step is not "Stop on a draft pull request"' \
   '{ sub(/@2bf15d49f0eca695707a999808bccd988e2160e1/, "@2bf15d49"); print }'
 
+refuses "continue-on-error on a needed job" \
+  "job trivy: continue-on-error hides its failure from the status job" \
+  '{ print } /^  trivy:$/ { print "    continue-on-error: true" }'
+refuses "quoted continue-on-error on the status job" \
+  "job status: continue-on-error hides its failure from the status job" \
+  '{ print } /^  status:$/ { print "    \"continue-on-error\": true" }'
 STEPS="status: the steps differ from the rule table"
 refuses "commits missing in allowed-skips" "$STEPS" \
   '!/\047commits,\047/'
@@ -109,6 +115,10 @@ refuses "job behind a # in allowed-skips" "$STEPS" \
   '{ print } /\047commits,\047/ { print "            # trivy," }'
 refuses "action pinned to a tag" "$STEPS" \
   '{ sub(/re-actors\/alls-green@[0-9a-f]+( *#.*)?$/, "re-actors/alls-green@v1.3.0"); print }'
+refuses "literal PIN in place of a commit" "$STEPS" \
+  '{ sub(/re-actors\/alls-green@.*/, "re-actors/alls-green@PIN"); print }'
+refuses "extra step after a comment" "$STEPS" \
+  '{ print } /&& \047commits,\047/ { print "    # Another step"; print "      - run: exit 1" }'
 refuses "action pinned to a shortened commit" "$STEPS" \
   '{ sub(/re-actors\/alls-green@[0-9a-f]+/, "re-actors/alls-green@b5b5b37"); print }'
 refuses "action replaced by another" "$STEPS" \

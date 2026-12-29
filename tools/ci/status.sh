@@ -48,6 +48,17 @@ workflow_jobs() {
   ' "$1"
 }
 
+# masked_jobs FILE: each job with a job-level continue-on-error. The status job would read such a
+# job as a success after it failed. On a single step the key stays allowed.
+masked_jobs() {
+  awk '
+    /^jobs:$/ { in_jobs = 1; next }
+    /^[^[:space:]#]/ { in_jobs = 0 }
+    in_jobs && /^  [A-Za-z0-9_-]+:$/ { job = substr($0, 3, length($0) - 3); next }
+    in_jobs && /^    ["\047]?continue-on-error["\047]?[[:space:]]*:/ { print job }
+  ' "$1"
+}
+
 # status_needs FILE: the jobs the status job needs, one per line.
 status_needs() {
   awk '
@@ -95,11 +106,12 @@ status_steps() {
   awk '
     /^[^[:space:]#]/ { in_status = 0 }
     /^  [A-Za-z0-9_-]+:$/ { in_status = ($0 == "  status:"); in_steps = 0; next }
-    /^  #/ || !in_status { next }
+    /^  #/ || /^    #/ || !in_status { next }
     /^    [^[:space:]]/ { in_steps = ($0 == "    steps:") }
-    in_steps && match($0, /@[0-9a-f]+( # [^ ]+)?$/) {
-      ref = substr($0, RSTART + 1); sub(/ .*/, "", ref)
-      if (length(ref) == 40) $0 = substr($0, 1, RSTART) "PIN"
+    in_steps && /^        uses: / {
+      sub(/ # [^ ]+$/, "")
+      if (match($0, /@[0-9a-f]+$/) && RLENGTH == 41) $0 = substr($0, 1, RSTART) "PIN"
+      else print "expected a full commit SHA"
     }
     in_steps { print }
   ' "$1"
@@ -146,6 +158,11 @@ check_workflow() {
   wf_rc=0
   if ! printf '%s\n' "$wf_jobs" | grep -qx 'status|always()'; then
     echo "status: must run with \"if: always()\"" >&2
+    wf_rc=1
+  fi
+  wf_masked="$(masked_jobs "$wf_file")"
+  if [ -n "$wf_masked" ]; then
+    printf '%s\n' "$wf_masked" | sed 's/.*/job &: continue-on-error hides its failure from the status job/' >&2
     wf_rc=1
   fi
   wf_got="$(status_steps "$wf_file")"
