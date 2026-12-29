@@ -27,42 +27,55 @@ workflow_jobs() {
     in_jobs && /^[^[:space:]#]/ { in_jobs = 0 }
     in_jobs && /^  [A-Za-z0-9_-]+:$/ {
       if (job != "") print job "|" cond
-      job = substr($0, 3, length($0) - 3); cond = ""; seen = 0; fold = 0
+      job = substr($0, 3, length($0) - 3); cond = ""; seen = 0
       next
     }
-    in_jobs && fold {
-      if ($0 ~ /^      /) {
-        line = $0; sub(/^[[:space:]]+/, "", line); sub(/[[:space:]]+$/, "", line)
-        cond = (cond == "" ? line : cond " " line)
-        next
-      }
-      fold = 0
-    }
-    in_jobs && job != "" && !seen && /^    if:[[:space:]]*/ {
-      val = $0; sub(/^    if:[[:space:]]*/, "", val); sub(/[[:space:]]+$/, "", val)
+    in_jobs && job != "" && !seen && /^    if: / {
+      cond = $0; sub(/^    if: +/, "", cond); sub(/[[:space:]]+$/, "", cond)
       seen = 1
-      if (val ~ /^>-?$/) { fold = 1; next }
-      cond = val
     }
     END { if (job != "") print job "|" cond }
   ' "$1"
 }
 
-# Report unreadable keys, copies of the required check name and jobs that mask failures.
+# Check job keys and keep the required check name unique.
 job_errors() {
   awk '
-    /^jobs:$/ { in_jobs = 1; next }
-    /^[^[:space:]#]/ { in_jobs = 0 }
-    !in_jobs { next }
-    /^  [A-Za-z0-9_-]+:$/ { job = substr($0, 3, length($0) - 3); in_name = 0; next }
-    /^  [^ #]/ || /^    ["\047](name|if)["\047][[:space:]]*:/ { print "jobs: unreadable line: " $0 }
-    job == "status" { next }
-    /^    [^ ]/ { in_name = /^    name[[:space:]]*:/ }
-    in_name && /CI success/ {
-      print "job " job ": only the status job may be called CI success"
+    BEGIN {
+      keys = "name|if|needs|uses|with|secrets|permissions|outputs|env|defaults|strategy|" \
+             "runs-on|environment|concurrency|container|services|snapshot|timeout-minutes|steps"
+      job_key = "^    (" keys "):( |$)"
+      required = "CI success"
     }
-    /^    ["\047]?continue-on-error["\047]?[[:space:]]*:/ {
+    /^jobs:$/ { in_jobs = 1; job = key = ""; next }
+    /^[^[:space:]#]/ { in_jobs = 0 }
+    !in_jobs || /^[[:space:]]*(#|$)/ { next }
+    /^  [A-Za-z0-9_-]+:$/ { job = substr($0, 3, length($0) - 3); key = ""; next }
+    # Nested lines need a parent key. Names and conditions have no children.
+    /^     / && key != "" && !/^ *\t/ {
+      if (key == "name" || key == "if") print "job " job ": " key " must be one line"
+      next
+    }
+    /^    continue-on-error[[:space:]]*:/ {
       print "job " job ": continue-on-error hides its failure from the status job"
+      next
+    }
+    job == "" || $0 !~ job_key { print "jobs: unreadable line: " $0; next }
+    { key = $1; sub(/:$/, "", key) }
+    key == "name" || key == "if" {
+      value = $0; sub(/^    [^:]+: */, "", value)
+      if (value ~ /^[[:space:]]*(#|$)/) {
+        print "job " job ": " key " must be one line"
+        next
+      }
+    }
+    key == "name" {
+      if (value !~ /^[A-Za-z0-9]/) { print "jobs: unreadable line: " $0; next }
+      if (job == "status") next
+      # An expression can complete a literal prefix of the required name.
+      pos = index(value, "${{")
+      if (index(value, required) || (pos && index(required, substr(value, 1, pos - 1)) == 1))
+        print "job " job ": only the status job may be called " required
     }
   ' "$1"
 }

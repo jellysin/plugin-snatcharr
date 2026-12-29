@@ -60,6 +60,15 @@ sh "$HERE/status.sh" "$WORK/ci.yml" > /dev/null
 accepted=$((accepted + 1))
 echo "ok   bare action pin and a blank line before the next top-level key"
 
+awk '/^    name: Trivy / { print "    name: Trivy ${{ matrix.x }}"; next } { print }' "$WORKFLOW" > "$WORK/ci.yml"
+if cmp -s "$WORKFLOW" "$WORK/ci.yml"; then
+  echo "FAIL matrix name: the planted edit changed nothing" >&2
+  exit 1
+fi
+sh "$HERE/status.sh" "$WORK/ci.yml" > /dev/null
+accepted=$((accepted + 1))
+echo "ok   matrix expression after a distinct job name"
+
 refuses "job dropped from the needs of status" "job trivy: not needed by the status job" \
   '!/^      - trivy$/'
 refuses "job that is not in the rule table" "job stray: no rule in tools/ci/status.sh" \
@@ -80,10 +89,32 @@ refuses "status sets BASH_ENV" "$JOB" \
   '{ print } /^  status:$/ { print "    env:"; print "      BASH_ENV: x" }'
 refuses "a needed job takes the name of status" "job trivy: only the status job may be called CI success" \
   '{ sub(/^    name: CI success$/, "    name: Other"); sub(/^    name: Trivy .*/, "    name: CI success"); print }'
-refuses "a quoted job name contains CI success" "job trivy: only the status job may be called CI success" \
+UNREADABLE="jobs: unreadable line:"
+ONE_NAME="job trivy: name must be one line"
+refuses "a quoted job name contains CI success" "$UNREADABLE" \
   '{ sub(/^    name: Trivy .*/, "    name: \"Other CI success check\""); print }'
-refuses "CI success in a folded job name" "job trivy: only the status job may be called CI success" \
+refuses "CI success in a folded job name" "$ONE_NAME" \
   '/^    name: Trivy / { print "    name: >-"; print "      CI success"; next } { print }'
+refuses "continued job name" "$ONE_NAME" \
+  '/^    name: Trivy / { print "    name: CI"; print "      success"; next } { print }'
+refuses "continued job name after a blank" "$ONE_NAME" \
+  '/^    name: Trivy / { print "    name: CI"; print ""; print "      success"; next } { print }'
+refuses "escaped job name" "$UNREADABLE" \
+  '/^    name: Trivy / { print "    name: \"CI \\x73uccess\""; next } { print }'
+refuses "folded job name on two lines" "$ONE_NAME" \
+  '/^    name: Trivy / { print "    name: >-"; print "      CI"; print "      success"; next } { print }'
+refuses "expression as the job name" "$UNREADABLE" \
+  '/^    name: Trivy / { print "    name: \044{{ format(\047CI {0}\047, \047success\047) }}"; next } { print }'
+refuses "expression after a prefix of CI success" "job trivy: only the status job may be called CI success" \
+  '/^    name: Trivy / { print "    name: CI \044{{ matrix.x }}"; next } { print }'
+refuses "plain job name contains CI success" "job trivy: only the status job may be called CI success" \
+  '{ sub(/^    name: Trivy .*/, "    name: Other CI success check"); print }'
+refuses "missing job name" "$ONE_NAME" \
+  '{ sub(/^    name: Trivy .*/, "    name:"); print }'
+refuses "comment instead of a condition" "job commits: if must be one line" \
+  '{ sub(/^    if: github.event_name .*/, "    if: # empty"); print }'
+refuses "continued commits condition after a comment" "job commits: if must be one line" \
+  '{ print } /^    if: github.event_name == / { print "    # Comment"; print "      && false" }'
 refuses "comment inside status" "$JOB" \
   '{ print } /^  status:$/ { print "    # Comment" }'
 refuses "blank line inside status" "$JOB" \
@@ -96,6 +127,22 @@ refuses "quoted job-level if" 'jobs: unreadable line:     "if": false' \
   '{ print } /^  trivy:$/ { print "    \"if\": false" }'
 refuses "quoted job-level name" "jobs: unreadable line:     'name': Other" \
   '{ sub(/^    name: Trivy .*/, "    \047name\047: Other"); print }'
+refuses "job key before the first job" "$UNREADABLE     env:" \
+  '{ print } /^jobs:$/ { print "    env: {}" }'
+refuses "unknown job key" "$UNREADABLE     extra:" \
+  '{ print } /^  trivy:$/ { print "    extra: true" }'
+refuses "six spaces before the first job key" "$UNREADABLE       name: Trivy" \
+  '/^  trivy:$/,/^  status:$/ { sub(/^    /, "      ") } { print }'
+refuses "tab before a job key" "$UNREADABLE" \
+  '{ print } /^  trivy:$/ { print "\tenv: {}" }'
+refuses "tab after indentation spaces" "$UNREADABLE" \
+  '{ sub(/^      contents: read$/, "      \tcontents: read"); print }'
+refuses "one space before a job key" "$UNREADABLE  env:" \
+  '{ print } /^  trivy:$/ { print " env: {}" }'
+refuses "three spaces before a job key" "$UNREADABLE    env:" \
+  '{ print } /^  trivy:$/ { print "   env: {}" }'
+refuses "no space after a key colon" "$UNREADABLE     env:{}" \
+  '{ print } /^  trivy:$/ { print "    env:{}" }'
 refuses "commits condition differs from the rule table" \
   "job commits: the workflow does not carry the condition of its rule (commits)" \
   '/^    if: github.event_name == / { print "    if: github.event_name == \047pull_request\047"; next } { print }'
@@ -126,6 +173,18 @@ refuses "reusable workflow ref is a short sha" \
 refuses "continue-on-error on a needed job" \
   "job trivy: continue-on-error hides its failure from the status job" \
   '{ print } /^  trivy:$/ { print "    continue-on-error: true" }'
+refuses "escaped continue-on-error" "$UNREADABLE" \
+  '{ print } /^  trivy:$/ { print "    \"continue\\u002don-error\": true" }'
+refuses "explicit continue-on-error key" "$UNREADABLE     ? continue-on-error" \
+  '{ print } /^  trivy:$/ { print "    ? continue-on-error"; print "    : true" }'
+refuses "tagged continue-on-error" "$UNREADABLE     !!str" \
+  '{ print } /^  trivy:$/ { print "    !!str continue-on-error: true" }'
+refuses "anchored continue-on-error" "$UNREADABLE     &k" \
+  '{ print } /^  trivy:$/ { print "    &k continue-on-error: true" }'
+refuses "merged continue-on-error" "$UNREADABLE     <<" \
+  '{ print } /^  trivy:$/ { print "    <<: {continue-on-error: true}" }'
+refuses "quoted merge key" "$UNREADABLE     \"<<\"" \
+  '{ print } /^  trivy:$/ { print "    \"<<\": {continue-on-error: true}" }'
 refuses "quoted continue-on-error on the status job" \
   "$JOB" \
   '{ print } /^  status:$/ { print "    \"continue-on-error\": true" }'
