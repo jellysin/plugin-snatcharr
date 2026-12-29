@@ -58,7 +58,7 @@ register:
 exceptions:
   - rule: HISS-11
     path: .github/workflows/release.yml
-    reason: adoption found the release workflows short of the declared supply chain (SLSA Build Level 3 declared, Level 0 measured; enforce_cosign without a cosign signing step; require_sbom without an SBOM step); raise them as docs/guides/releasing.md in Praetor describes, then remove this entry
+    reason: build-signed.yml builds and attests in an isolated reusable workflow, but the audit credits only shell build commands (make, npm, go build) and not the packaging action jellysin/release-helper/actions/package-source, so it measures SLSA Build Level 2 of the declared 3; remove this entry once the audit reads that action or a compiled build step exists
     expires: "2027-01-23"
     category: A
     entered: "2026-10-25"

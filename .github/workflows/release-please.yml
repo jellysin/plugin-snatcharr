@@ -8,7 +8,8 @@ on:
 # The jellysin release flow (jellysin/release-helper) runs release-please with the job's
 # GITHUB_TOKEN and no GitHub App. Pull requests created with that token start no workflows,
 # so the called workflow dispatches ci.yml on the release branch itself (ci.yml carries
-# workflow_dispatch for that). Same pattern as jellysin/plugin-lastfm.
+# workflow_dispatch for that), and a merged release pull request without a tag makes the
+# called workflow dispatch prepare-release.yml. Same pattern as jellysin/plugin-lastfm.
 permissions:
   contents: read
 
@@ -25,3 +26,5 @@ jobs:
       pull-requests: write
       actions: write
     uses: jellysin/release-helper/.github/workflows/release-please.yml@296f4f8fd5d0cc80dd0e57ef089d6e7797d2a48c # v1.7.3
+    with:
+      prepare-release: true
