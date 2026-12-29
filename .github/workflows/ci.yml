@@ -49,8 +49,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The aggregate rule refuses its planted cases
+      - name: The status check refuses its planted cases
         run: sh tools/ci/status_test.sh
+      - name: Hold the status job to its rule table
+        run: sh tools/ci/status.sh .github/workflows/ci.yml
       - name: The workflow check refuses its planted cases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -123,9 +125,10 @@ jobs:
           sarif_file: trivy-results/trivy.sarif
           category: trivy/fs
 
-  # The required check that stands for every job of this workflow. Reads every result
-  # (tools/ci/status.sh). A new job needs a line here and a rule there; the workflows job
-  # fails until both exist.
+  # The required check that stands for every job of this workflow, decided by
+  # re-actors/alls-green and checked against the rule table in tools/ci/status.sh.
+  # A new job needs a line in needs and a rule in tools/ci/status.sh; a job with a
+  # condition also needs a line in allowed-skips.
   status:
     name: CI success
     if: always()
@@ -135,15 +138,13 @@ jobs:
       - secret-scan
       - semgrep
       - trivy
+    permissions: {}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - name: Check every job result
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-          # The condition of the commits job, word for word.
-          COMMITS_EXPECTED: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot' }}
-        run: sh tools/ci/status.sh
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}
+          allowed-skips: >-
+            ${{ !(github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot') && 'commits,' || '' }}
