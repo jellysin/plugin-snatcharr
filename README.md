@@ -15,7 +15,10 @@ JellySin SnatchArr will bring scene details and images from [SnatchArr](https://
 
 <div align="center">
 
-<img src="docs/assets/plugin-snatcharr-readme-banner.svg" alt="JellySin SnatchArr: planned Jellyfin server plugin for SnatchArr" height="120" />
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/readme-phone.png">
+  <img src="docs/assets/readme.png" width="100%" alt="plugin-snatcharr — companion for Jellyfin. A rope hoist lifts cargo onto a stone landing.">
+</picture>
 
 </div>
 
