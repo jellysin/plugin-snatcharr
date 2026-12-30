@@ -27,7 +27,7 @@ test fixtures for the C# Semgrep rules.
 - **[`.semgrep.yml`][semgrep]**: custom C# Semgrep rules for `HttpClient`,
   `TimeProvider`, process spawning, and dynamic assembly loading.
 - **`tools/ci/`**: Gitleaks, Semgrep, Trivy, workflow-pin (`actionlint` and `zizmor`),
-  and CI aggregate status scripts alongside their planted test suites.
+  and CI status rule-table check scripts alongside their planted test suites.
 - **`.github/`**: GitHub Actions workflows (`ci.yml`, `reuse.yml`, `hooks.yml`,
   `release-please.yml`, `prepare-release.yml`, `release.yml`, `build-signed.yml`,
   `pages.yml`), pull request template, and `main` branch ruleset.
@@ -128,6 +128,8 @@ upstream MIT `LICENSE` notice alongside the adapted `EUPL-1.2` `SKILL.md` file.
 - **[plurano/horistes][horistes]**: upstream source checked by
   `.github/workflows/hooks.yml` so `.config/hooks/` stays aligned with its pinned
   commit.
+- **[re-actors/alls-green][alls-green]** (`BSD-3-Clause`): GitHub Action that decides
+  the `CI success` aggregate check in [`.github/workflows/ci.yml`][ci].
 - **Adapted agent text-register skills**: `caveman` is adapted from
   [JuliusBrussee/caveman][caveman] by Julius Brussee and contributors (MIT), and
   `adhd-format` and `social-text` are adapted from [ayghri/i-have-adhd][adhd] by Ayoub
@@ -135,8 +137,10 @@ upstream MIT `LICENSE` notice alongside the adapted `EUPL-1.2` `SKILL.md` file.
 
 [adhd]: https://github.com/ayghri/i-have-adhd
 [agents]: https://github.com/jellysin/plugin-snatcharr/blob/main/AGENTS.md
+[alls-green]: https://github.com/re-actors/alls-green
 [caveman]: https://github.com/JuliusBrussee/caveman
 [changelog]: https://github.com/jellysin/plugin-snatcharr/blob/main/CHANGELOG.md
+[ci]: https://github.com/jellysin/plugin-snatcharr/blob/main/.github/workflows/ci.yml
 [contrib]: https://github.com/jellysin/plugin-snatcharr/blob/main/CONTRIBUTING.md
 [eupl]: https://github.com/jellysin/plugin-snatcharr/blob/main/LICENSES/EUPL-1.2.txt
 [horistes]: https://github.com/plurano/horistes

@@ -65,8 +65,8 @@ make verify-all
    `praetorctl caveman check --configured-sources`, and `praetorctl audit` (requires
    `praetorctl`, resolved through `.config/praetor/engine.mk`).
 2. **`make ci-scripts-verify`**: runs the planted test cases of the commit-message hook
-   (`.config/hooks/commit-msg_test.sh`), the CI aggregate check
-   (`tools/ci/status_test.sh` and `tools/ci/status.sh mirror .github/workflows/ci.yml`),
+   (`.config/hooks/commit-msg_test.sh`), the CI status rule-table check
+   (`tools/ci/status_test.sh` and `tools/ci/status.sh .github/workflows/ci.yml`),
    the Semgrep wrapper (`tools/ci/semgrep_scan_test.sh`), and the Trivy wrapper
    (`tools/ci/trivy_scan_test.py` and `python3 -I -m py_compile` on the Python scan
    scripts). Requires POSIX `sh`, `python3`, `jq`, `awk` and Git. No container image is needed.
