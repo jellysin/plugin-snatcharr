@@ -193,13 +193,19 @@ plain_ascii() {
 
 # Read the lines before jobs. Only known top-level keys and plain one-line values may stand
 # there, so an indented root or a quoted text cannot turn the jobs line into plain text.
+# env and defaults reach every job, the status job too: BASH_ENV there runs before its check.
 check_header() {
   awk '
     /^jobs:$/ { exit }
     /^ *(#|$)/ { next }
+    /^(env|defaults):/ {
+      print "line " NR ": set env and defaults in a job, not for the whole workflow: " $0
+      bad = 1
+      exit
+    }
     {
       value = $0
-      if (/^[^ ]/) top = ok = sub(/^(name|run-name|on|permissions|concurrency|env|defaults):/, "", value)
+      if (/^[^ ]/) top = ok = sub(/^(name|run-name|on|permissions|concurrency):/, "", value)
       else ok = top && (sub(/^ +[A-Za-z_][A-Za-z0-9_-]*:/, "", value) || sub(/^ +-/, "", value))
       if (ok && value ~ /^( [A-Za-z0-9$].*| \[[A-Za-z0-9_., \/*-]*\])?$/) next
       print "line " NR ": unreadable line before jobs: " $0
