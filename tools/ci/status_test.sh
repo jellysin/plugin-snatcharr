@@ -117,23 +117,32 @@ refuses "indented root" "line 1: $HEADER   name: CI" \
   '/^jobs:$/ { print "  \"jobs\": {}"; print "  x: \"" } !in_jobs { if ($0 != "jobs:") $0 = "  " $0 }
    /^jobs:$/ { in_jobs = 1 } { print }'
 refuses "quoted text around the jobs line" "$HEADER   X: \"" \
-  '/^jobs:$/ { print "env:"; print "  X: \"" } { print } END { print "    \"" }'
+  '/^jobs:$/ { print "run-name:"; print "  X: \"" } { print } END { print "    \"" }'
 refuses "quoted jobs key" "$HEADER \"jobs\":" \
   '/^jobs:$/ { print "\"jobs\":" } { print }'
 refuses "jobs key with a blank before the colon" "$HEADER jobs :" \
   '/^jobs:$/ { print "jobs :" } { print }'
 refuses "jobs key with a value" "$HEADER jobs: {}" \
   '/^jobs:$/ { print "jobs: {}" } { print }'
-refuses "open flow mapping before jobs" "$HEADER env: {A: b," \
-  '/^jobs:$/ { print "env: {A: b," } { print }'
+refuses "open flow mapping before jobs" "$HEADER run-name: {A: b," \
+  '/^jobs:$/ { print "run-name: {A: b," } { print }'
 refuses "open flow list before jobs" "$HEADER   X: [a," \
-  '/^jobs:$/ { print "env:"; print "  X: [a," } { print }'
+  '/^jobs:$/ { print "run-name:"; print "  X: [a," } { print }'
 refuses "quoted list entry before jobs" "$HEADER   - \"" \
-  '/^jobs:$/ { print "env:"; print "  - \"" } { print }'
+  '/^jobs:$/ { print "run-name:"; print "  - \"" } { print }'
 refuses "block text before jobs" "$HEADER   X: |" \
-  '/^jobs:$/ { print "env:"; print "  X: |" } { print }'
+  '/^jobs:$/ { print "run-name:"; print "  X: |" } { print }'
 refuses "document marker before jobs" "$HEADER ---" \
   '/^jobs:$/ { print "---" } { print }'
+WHOLE="set env and defaults in a job, not for the whole workflow:"
+refuses "BASH_ENV for the whole workflow" "$WHOLE env:" \
+  '/^jobs:$/ { print "env:"; print "  BASH_ENV: tools/ci/skip.sh" } { print }'
+refuses "BASH_ENV in a flow mapping" "$WHOLE env: {BASH_ENV: a}" \
+  '/^jobs:$/ { print "env: {BASH_ENV: a}" } { print }'
+refuses "another shell for the whole workflow" "$WHOLE defaults:" \
+  '/^jobs:$/ { print "defaults:"; print "  run:"; print "    shell: true {0}" } { print }'
+refuses "env key with a blank before the colon" "$HEADER env :" \
+  '/^jobs:$/ { print "env :"; print "  BASH_ENV: a" } { print }'
 
 refuses "job dropped from the needs of status" "job trivy: not needed by the status job" \
   '!/^      - trivy$/'
