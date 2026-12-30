@@ -24,8 +24,10 @@ refuses() {
     echo "FAIL $1: the planted edit changed nothing" >&2
     exit 1
   fi
-  if out="$(sh "$HERE/status.sh" "$WORK/ci.yml" 2>&1)"; then
-    printf 'FAIL %s: accepted\n%s\n' "$1" "$out" >&2
+  rc=0
+  out="$(sh "$HERE/status.sh" "$WORK/ci.yml" 2>&1)" || rc=$?
+  if [ "$rc" -ne 1 ]; then
+    printf 'FAIL %s: expected exit 1, got %s\n%s\n' "$1" "$rc" "$out" >&2
     exit 1
   fi
   case "$out" in
@@ -55,10 +57,28 @@ echo "ok   a version comment after the pinned sha"
 
 # The action pin needs no version comment. Blank lines at the end of jobs are ignored.
 awk '/^        uses: re-actors\/alls-green@/ { sub(/ # .*/, "") }
-     { print } END { print ""; print "run-name: CI" }' "$WORKFLOW" > "$WORK/ci.yml"
+     { print } END { print "" }' "$WORKFLOW" > "$WORK/ci.yml"
 sh "$HERE/status.sh" "$WORK/ci.yml" > /dev/null
 accepted=$((accepted + 1))
-echo "ok   bare action pin and a blank line before the next top-level key"
+echo "ok   bare action pin and a trailing blank line"
+
+# Move trivy after status.
+MOVE_TRIVY="$(cat <<'EOF'
+  /^  trivy:$/ { move = 1 }
+  /^  status:$/ { move = 0 }
+  move { trivy = trivy $0 ORS; next }
+  { print }
+  END {
+    if (trivy == "") exit 1
+    if (comment) print "# Scanner"
+    printf "%s", trivy
+  }
+EOF
+)"
+awk -v comment=1 "$MOVE_TRIVY" "$WORKFLOW" > "$WORK/ci.yml"
+sh "$HERE/status.sh" "$WORK/ci.yml" > /dev/null
+accepted=$((accepted + 1))
+echo "ok   a comment in column 0 between jobs"
 
 awk '/^    name: Trivy / { print "    name: Trivy ${{ matrix.x }}"; next } { print }' "$WORKFLOW" > "$WORK/ci.yml"
 if cmp -s "$WORKFLOW" "$WORK/ci.yml"; then
@@ -68,6 +88,52 @@ fi
 sh "$HERE/status.sh" "$WORK/ci.yml" > /dev/null
 accepted=$((accepted + 1))
 echo "ok   matrix expression after a distinct job name"
+
+LAYOUT="jobs must be the last top-level key and no value may continue in column 0"
+WF_LINES="$(awk 'END { print NR }' "$WORKFLOW")"
+HIDDEN='
+  END {
+    print "  hidden:"
+    print "    runs-on: ubuntu-26.04"
+    print "    steps:"
+    print "      - run: echo hidden"
+  }'
+refuses "job after a flow mapping" "line $((WF_LINES + 2)): $LAYOUT" \
+  "$MOVE_TRIVY"' END { print "    env: {A: b,"; print "}" }'"$HIDDEN"
+refuses "job after quoted text" "line $((WF_LINES + 3)): $LAYOUT" \
+  "$MOVE_TRIVY"' END { print "    env:"; print "      A: \"b"; print "c\"" }'"$HIDDEN"
+refuses "second jobs line" "line $((WF_LINES + 1)): $LAYOUT" \
+  '{ print } END { print "jobs:" }'
+refuses "top-level key after jobs" "line $((WF_LINES + 1)): $LAYOUT" \
+  '{ print } END { print "run-name: CI" }'
+refuses "document marker after jobs" "line $((WF_LINES + 1)): $LAYOUT" \
+  '{ print } END { print "---" }'
+refuses "missing jobs line" "line $WF_LINES: $LAYOUT" \
+  '!/^jobs:$/'
+
+HEADER="unreadable line before jobs:"
+# shellcheck disable=SC2016 # $0 is the awk record.
+refuses "indented root" "line 1: $HEADER   name: CI" \
+  '/^jobs:$/ { print "  \"jobs\": {}"; print "  x: \"" } !in_jobs { if ($0 != "jobs:") $0 = "  " $0 }
+   /^jobs:$/ { in_jobs = 1 } { print }'
+refuses "quoted text around the jobs line" "$HEADER   X: \"" \
+  '/^jobs:$/ { print "env:"; print "  X: \"" } { print } END { print "    \"" }'
+refuses "quoted jobs key" "$HEADER \"jobs\":" \
+  '/^jobs:$/ { print "\"jobs\":" } { print }'
+refuses "jobs key with a blank before the colon" "$HEADER jobs :" \
+  '/^jobs:$/ { print "jobs :" } { print }'
+refuses "jobs key with a value" "$HEADER jobs: {}" \
+  '/^jobs:$/ { print "jobs: {}" } { print }'
+refuses "open flow mapping before jobs" "$HEADER env: {A: b," \
+  '/^jobs:$/ { print "env: {A: b," } { print }'
+refuses "open flow list before jobs" "$HEADER   X: [a," \
+  '/^jobs:$/ { print "env:"; print "  X: [a," } { print }'
+refuses "quoted list entry before jobs" "$HEADER   - \"" \
+  '/^jobs:$/ { print "env:"; print "  - \"" } { print }'
+refuses "block text before jobs" "$HEADER   X: |" \
+  '/^jobs:$/ { print "env:"; print "  X: |" } { print }'
+refuses "document marker before jobs" "$HEADER ---" \
+  '/^jobs:$/ { print "---" } { print }'
 
 refuses "job dropped from the needs of status" "job trivy: not needed by the status job" \
   '!/^      - trivy$/'

@@ -6,7 +6,7 @@
 #
 #   tools/ci/status.sh WORKFLOW
 #
-# Exit status: 0 passed, 1 refused, 2 usage. Needs awk and grep.
+# Exit status: 0 passed, 1 refused, 2 usage. Needs awk, cat, cut, grep and sort.
 set -eu
 
 COMMITS_IF="github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'"
@@ -24,7 +24,6 @@ DRAFT_STEP='Stop on a draft pull request'
 workflow_jobs() {
   awk '
     /^jobs:$/ { in_jobs = 1; next }
-    in_jobs && /^[^[:space:]#]/ { in_jobs = 0 }
     in_jobs && /^  [A-Za-z0-9_-]+:$/ {
       if (job != "") print job "|" cond
       job = substr($0, 3, length($0) - 3); cond = ""; seen = 0
@@ -48,7 +47,6 @@ job_errors() {
       required = "CI success"
     }
     /^jobs:$/ { in_jobs = 1; job = key = ""; next }
-    /^[^[:space:]#]/ { in_jobs = 0 }
     !in_jobs || /^[[:space:]]*(#|$)/ { next }
     /^  [A-Za-z0-9_-]+:$/ { job = substr($0, 3, length($0) - 3); key = ""; next }
     # Nested lines need a parent key. Names and conditions have no children.
@@ -84,6 +82,7 @@ job_errors() {
 first_steps() {
   awk -v draft_step="$DRAFT_STEP" '
     /^jobs:$/ { in_jobs = 1; next }
+    /^#/ { next }
     in_jobs && /^  [A-Za-z0-9_-]+:$/ { job = substr($0, 3, length($0) - 3); in_steps = 0; seen = 0; next }
     in_jobs && job != "" && /^    steps:$/ { in_steps = 1; next }
     # SnatchArr'\''s own status check proves the called job starts with that step; pinned full sha only.
@@ -114,8 +113,7 @@ first_steps() {
 status_job() {
   awk -v mode="${2:-job}" '
     /^jobs:$/ { in_jobs = 1; next }
-    /^[^[:space:]#]/ { in_jobs = 0 }
-    !in_jobs { next }
+    !in_jobs || /^#/ { next }
     /^  [A-Za-z0-9_-]+:$/ { in_status = ($0 == "  status:") }
     !in_status { next }
     in_needs && /^      - [A-Za-z0-9_-]+$/ {
@@ -193,10 +191,45 @@ plain_ascii() {
   esac
 }
 
+# Read the lines before jobs. Only known top-level keys and plain one-line values may stand
+# there, so an indented root or a quoted text cannot turn the jobs line into plain text.
+check_header() {
+  awk '
+    /^jobs:$/ { exit }
+    /^ *(#|$)/ { next }
+    {
+      value = $0
+      if (/^[^ ]/) top = ok = sub(/^(name|run-name|on|permissions|concurrency|env|defaults):/, "", value)
+      else ok = top && (sub(/^ +[A-Za-z_][A-Za-z0-9_-]*:/, "", value) || sub(/^ +-/, "", value))
+      if (ok && value ~ /^( [A-Za-z0-9$].*| \[[A-Za-z0-9_., \/*-]*\])?$/) next
+      print "line " NR ": unreadable line before jobs: " $0
+      bad = 1
+      exit
+    }
+    END { exit bad }
+  ' "$1" >&2
+}
+
+# Require one jobs block that runs to the end of the file.
+jobs_layout() {
+  awk '
+    function refuse(line) {
+      print "line " line ": jobs must be the last top-level key and no value may continue in column 0"
+      exit 1
+    }
+    !jobs && /^jobs:$/ { jobs = 1; next }
+    !jobs || /^($|[ #])/ { next }
+    { refuse(NR) }
+    END { if (!jobs) refuse(NR + 1) }
+  ' "$1" >&2
+}
+
 # Compare the status job and check each job against its rule.
 check_workflow() {
   wf_file="$1"
   plain_ascii "$wf_file" || return 1
+  jobs_layout "$wf_file" || return 1
+  check_header "$wf_file" || return 1
   wf_jobs="$(workflow_jobs "$wf_file")"
   wf_needs="$(status_job "$wf_file" needs)"
   wf_rc=0
