@@ -8,8 +8,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 !!! note "Planned plugin: no plugin code exists yet"
 
-    The [v0.1.0 release](https://github.com/jellysin/plugin-snatcharr/releases/tag/v0.1.0)
-    covers repository documentation. It has no plugin ZIP to install on a Jellyfin server.
+    The [releases published so far](https://github.com/jellysin/plugin-snatcharr/releases)
+    cover repository documentation only and contain no plugin ZIP to install on a
+    Jellyfin server.
 
 ## Nothing to install yet
 

@@ -77,4 +77,4 @@ media server.
 **plugin-snatcharr** joins "Jellyfin plugin" with "SnatchArr" (said "snatch-ar"), the
 application the plugin talks to.
 
-The v0.1.0 release contains documentation only. See [Status](status.md) for current progress.
+Releases so far contain documentation only. See [Status](status.md) for current progress.
