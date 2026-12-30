@@ -115,6 +115,7 @@ jobs:
           TRIVY_IMAGE: mirror.gcr.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
         run: |
           set -euo pipefail
+          exit 1
           docker pull --quiet "$TRIVY_IMAGE"
           python3 -I tools/ci/trivy_scan.py --trivy "$TRIVY_IMAGE" --sarif trivy-results/trivy.sarif
       - name: Upload Trivy results to code scanning
