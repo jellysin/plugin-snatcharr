@@ -78,6 +78,119 @@ job_errors() {
   ' "$1"
 }
 
+# Refuse a quoted or bracketed value unless this rule reads it to its end in its own line.
+# Outside quotes only plain characters may stand between brackets, since parsers differ on
+# where # opens a comment. Some parsers accept its next line in any column, so it could pass
+# for a job or a job key here and take the lines after it out of the step rules. The text of a
+# | or > block is skipped. A block must open behind its key or dash, or its base column is
+# unknown. A key or value behind a "?" or ":" of its own is refused for the same reason. Before
+# a block only dashes, plain anchors and tags and one plain or quoted key may stand, so a
+# comment opens no block.
+value_errors() {
+  awk '
+    function quoted(text) {
+      if (match(text, /^"([^"\\]|\\.)*"/)) return RLENGTH
+      return match(text, /^\047([^\047]|\047\047)*\047/) ? RLENGTH : 0
+    }
+    # Length of the bracketed value that opens text, or 0 if it is not read to its end here.
+    # A quoted text opens only behind "[", "{", "," or ": "; elsewhere a quote may be plain text.
+    function bracketed(text,    i, char, size, depth, before) {
+      for (i = 1; i <= length(text); i += size) {
+        char = substr(text, i, 1); size = 1
+        if (char ~ /["\047]/) {
+          size = quoted(substr(text, i))
+          if (!size || before !~ /([[{,]|: ) *$/) return 0
+        } else if (char !~ /[][{} A-Za-z0-9_.,:\/-]/) return 0
+        if (char ~ /[[{]/) depth++
+        if (char ~ /[]}]/ && --depth == 0) return i
+        before = before char
+      }
+      return 0
+    }
+    function skip(count) { rest = substr(rest, count + 1); at += count } # Drop count characters.
+    # Read past dashes, anchors, tags and one key; base is the column a block must exceed.
+    function ends_here(    size, keys, opened) {
+      for (keys = 0; keys <= 1; keys++) {
+        while (match(rest, /^(-|[&!][A-Za-z0-9_!-]*) +/)) {
+          if (rest ~ /^-/) { base = at; opened = 1 }
+          skip(RLENGTH)
+        }
+        if (rest ~ /^#/) return 1
+        block = (keys || opened) && rest ~ /^[|>][+-]?( +#.*| *)$/
+        if (block) return 1
+        if (rest ~ /^([|>]|[?:]( |$))/ || rest ~ /^[&!].*[^A-Za-z0-9_!-]/) { unread = 1; return 0 }
+        if (rest ~ /^["\047[{]/) {
+          size = rest ~ /^["\047]/ ? quoted(rest) : bracketed(rest)
+          if (!size) return 0
+          if (substr(rest, size + 1) ~ /^ *(#|$)/) return 1
+          if (keys || substr(rest, size + 1) !~ /^ *:( |$)/) return 0
+          if (rest ~ /^[[{]/) { unread = 1; return 0 }
+          base = at; skip(size)
+        } else {
+          if (keys || !match(rest, /:( |$)/)) return 1
+          if (rest !~ /^[A-Za-z0-9_.\/-]+ *:( |$)/) { unread = 1; return 0 }
+          base = at; skip(RSTART - 1)
+        }
+        match(rest, /^ *: */); skip(RLENGTH)
+      }
+      return 1
+    }
+    /^jobs:$/ { in_jobs = 1; next }
+    !in_jobs || /^ *$/ { next }
+    { match($0, /^ */); at = RLENGTH; rest = substr($0, at + 1) }
+    block && at > base { next }
+    { block = unread = 0 }
+    /^ *#/ { next }
+    !ends_here() {
+      print "jobs: " (unread ? "unreadable value line: " : "quoted or bracketed value not read to its end: ") $0
+    }
+  ' "$1"
+}
+
+# Read each step key and refuse continue-on-error, which hides a failed step from its job. A
+# step key stands at column 8 or behind "      - ". Deeper lines belong to the key above them.
+# A second rule does not depend on columns: from "jobs:" on, the name of the key may stand only on
+# a comment line. The same holds for an escape code that can spell it.
+step_errors() {
+  awk '
+    function unreadable() { print "job " job ": unreadable step line: " $0 }
+    function end_step() { key = ""; split("", seen) }
+    /^jobs:$/ { in_jobs = 1; next }
+    !in_jobs || /^ *(#|$)/ { next }
+    /\\[xuU][0-9A-Fa-f]/ { print "jobs: an escape code can spell a key: " $0 }
+    index($0, "continue-on-error") { print "jobs: continue-on-error may stand only on a comment line: " $0 }
+    /^  [A-Za-z0-9_-]+:$/ { end_step(); job = substr($0, 3, length($0) - 3); in_steps = 0; next }
+    # After an anchor on a step, only another step may set its name again, or an alias could name
+    # something else. The text of a script counts too. &&name and a longer name are no such anchor.
+    !(in_steps && /^      - &[A-Za-z0-9_-]+$/) {
+      for (label in anchors) if ($0 ~ ("(^|[^&])&" label "([^A-Za-z0-9_-]|$)"))
+        print "job " job ": the name of a step anchor may not stand again: " $0
+    }
+    /^    [^ ]/ {
+      end_step(); in_steps = ($0 == "    steps:")
+      if (/^    steps/ && !in_steps) unreadable()
+      next
+    }
+    !in_steps { next }
+    /^         / { if (key == "") unreadable(); next }
+    /^      - / { end_step(); in_step = 1 }
+    /^      - &[A-Za-z0-9_-]+$/ { anchors[substr($0, 10)] = 1; next }
+    /^      - \*[A-Za-z0-9_-]+$/ {
+      if (!(substr($0, 10) in anchors)) unreadable()
+      in_step = 0
+      next
+    }
+    !in_step || !/^      (- |  )[a-z][a-z-]*:( |$)/ { unreadable(); next }
+    {
+      line = substr($0, 9); key = substr(line, 1, index(line, ":") - 1)
+      if (key in seen) unreadable()
+      seen[key] = 1
+      if (key == "continue-on-error")
+        print "job " job ": continue-on-error hides a failed step from the job"
+    }
+  ' "$1"
+}
+
 # Print each job and its first step, joined by a pipe.
 first_steps() {
   awk -v draft_step="$DRAFT_STEP" '
@@ -239,7 +352,7 @@ check_workflow() {
   wf_jobs="$(workflow_jobs "$wf_file")"
   wf_needs="$(status_job "$wf_file" needs)"
   wf_rc=0
-  wf_errors="$(job_errors "$wf_file")"
+  wf_errors="$(job_errors "$wf_file" && value_errors "$wf_file" && step_errors "$wf_file")"
   if [ -n "$wf_errors" ]; then
     printf '%s\n' "$wf_errors" >&2
     wf_rc=1
