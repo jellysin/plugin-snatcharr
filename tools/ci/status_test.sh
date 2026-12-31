@@ -308,4 +308,278 @@ refuses "jobs: line removed" "$JOB" \
 refuses "extra step before the action" "$JOB" \
   '/^  status:$/ { in_status = 1 } in_status && /^    steps:$/ { print; print "      - *checkout"; next } { print }'
 
+STEP="job trivy: continue-on-error hides a failed step from the job"
+STEP_LINE="job trivy: unreadable step line:"
+export PLANT
+# Put PLANT behind the first step of the trivy job, or behind the last one.
+# shellcheck disable=SC2016 # an awk program: $0 is the awk record.
+FIRST_STEP='{ print } /^  trivy:$/ { trivy = 1 }
+  trivy && /^      - \*stop-draft$/ { print ENVIRON["PLANT"]; trivy = 0 }'
+# shellcheck disable=SC2016 # an awk program: $0 is the awk record.
+LAST_STEP='/^  trivy:$/ { trivy = 1; print; next }
+  trivy && /^(  [A-Za-z0-9_-]+:|  #.*)$/ { print ENVIRON["PLANT"]; trivy = 0 }
+  { print }'
+
+PLANT='      - run: exit 1
+        continue-on-error: true' refuses "step with continue-on-error" "$STEP" "$FIRST_STEP"
+PLANT='      - continue-on-error: true
+        run: exit 1' refuses "continue-on-error as the first step key" "$STEP" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        continue-on-error: true' refuses "last step with continue-on-error" "$STEP" "$LAST_STEP"
+# shellcheck disable=SC2016 # a workflow expression
+PLANT='      - run: exit 1
+        continue-on-error: ${{ always() }}' refuses "continue-on-error from an expression" "$STEP" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        continue-on-error:
+          true' refuses "continue-on-error with its value on the next line" "$STEP" "$FIRST_STEP"
+PLANT='      - run: |
+          echo text
+        continue-on-error: true' refuses "continue-on-error behind a run block" "$STEP" "$FIRST_STEP"
+PLANT='      - &hidden
+        run: exit 1
+        continue-on-error: true' refuses "anchored step with continue-on-error" "$STEP" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        "continue-on-error": true' refuses "quoted step key" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      - "continue-on-error": true
+        run: exit 1' refuses "quoted first step key" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        "continue\u002don-error": true' refuses "escaped step key" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        ? continue-on-error
+        : true' refuses "explicit step key" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        !!str continue-on-error: true' refuses "tagged step key" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        &k continue-on-error: true' refuses "anchored step key" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        continue-on-error : true' refuses "step key with a blank before the colon" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        <<: {continue-on-error: true}' refuses "merged step key" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      - {run: exit 1, continue-on-error: true}' \
+  refuses "step as a flow mapping" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      -   run: exit 1
+          continue-on-error: true' refuses "step keys at column 10" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      - &hidden
+          run: exit 1
+          continue-on-error: true' refuses "keys at column 10 behind an anchor" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      -
+        run: exit 1
+        continue-on-error: true' refuses "dash alone on its line" "$STEP_LINE" "$FIRST_STEP"
+PLANT='        - run: exit 1
+          continue-on-error: true' refuses "step list at column 8" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      - run: exit 0
+        run: exit 1' refuses "step key twice" "$STEP_LINE" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: &hidden {run: exit 1, continue-on-error: true}
+      - *hidden' refuses "alias of a mapping that is no step" "$STEP_LINE" "$FIRST_STEP"
+ANCHOR_LINE="job trivy: the name of a step anchor may not stand again:"
+PLANT='      - &hidden
+        run: exit 0
+      - run: exit 0
+        env: &hidden {run: exit 1, continue-on-error: true}
+      - *hidden' refuses "step anchor given to a mapping" "$ANCHOR_LINE         env: &hidden {run" "$FIRST_STEP"
+refuses "step anchor given to the env of a job" "$ANCHOR_LINE     env: &stop-draft" \
+  '{ print } /^  trivy:$/ { print "    env: &stop-draft"; print "      A: b" }'
+refuses "step anchor given to an entry of runs-on" "$ANCHOR_LINE       - &stop-draft" \
+  '{ print } /^  trivy:$/ { print "    runs-on:"; print "      - &stop-draft"; print "        ubuntu-26.04" }'
+refuses "steps as a flow list" "$STEP_LINE     steps: [{run: exit 1, continue-on-error: true}]" \
+  '/^  trivy:$/ { trivy = 1 } /^  [^ ]/ && !/^  trivy:$/ { trivy = 0 }
+   trivy && /^    steps:$/ { print "    steps: [{run: exit 1, continue-on-error: true}]"; next }
+   trivy && /^      / { next } { print }'
+
+# Some parsers let a quoted or bracketed value go on in any column. Its next line then passes
+# for a job or a job key, and the step key after it for text outside the steps.
+VALUE_LINE="jobs: quoted or bracketed value not read to its end:"
+PLANT='      - run: exit 1
+        name: "a
+    env: b"
+        continue-on-error: true' refuses "open double quote in a step" "$VALUE_LINE         name: \"a" "$FIRST_STEP"
+PLANT="      - run: exit 1
+        name: 'it''s a
+    env: b'
+        continue-on-error: true" refuses "open single quote in a step" "$VALUE_LINE         name: 'it''s a" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: {A: b,
+    env: c}
+        continue-on-error: true' refuses "open bracket in a step" "$VALUE_LINE         env: {A: b," "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: {A: "}", B: [c],
+    env: d}
+        continue-on-error: true' refuses "open bracket behind closed values" "$VALUE_LINE         env: {A: \"}\"" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: {A: [b]
+    env: c}
+        continue-on-error: true' refuses "open bracket behind an inner one" "$VALUE_LINE         env: {A: [b]" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: {A: b #}
+    env: c}
+        continue-on-error: true' refuses "bracket closed only in a comment" "$VALUE_LINE         env: {A: b #}" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: {A: b,#}
+    env: c}
+        continue-on-error: true' refuses "bracket closed only in a comment behind a comma" "$VALUE_LINE         env: {A: b,#}" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: [#]
+    env: c}
+        continue-on-error: true' refuses "bracket closed only in a comment behind the opening bracket" "$VALUE_LINE         env: [#]" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: {A: "x",#}
+    env: c}
+        continue-on-error: true' refuses "bracket closed only in a comment behind a quoted text" "$VALUE_LINE         env: {A: \"x\",#}" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: {A: [!<]> b}
+    env: c}
+        continue-on-error: true' refuses "bracket closed only in a tag" "$VALUE_LINE         env: {A: [!<]> b}" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: [a"[", b]
+    env: c]
+        continue-on-error: true' refuses "bracket opened inside a plain text with quotes" "$VALUE_LINE         env: [a\"[\", b]" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: {A: "} #"
+    env: c}
+        continue-on-error: true' refuses "bracket closed only in a quoted text" "$VALUE_LINE         env: {A: \"} #\"" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        with:
+          - !!str "a
+    env: b"
+        continue-on-error: true' refuses "open quote behind dash and tag" "$VALUE_LINE           - !!str \"a" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        with:
+          "k": &x "a
+    env: b"
+        continue-on-error: true' refuses "open quote behind a quoted key and an anchor" "$VALUE_LINE           \"k\": &x \"a" "$FIRST_STEP"
+PLANT='      - name: |
+          text
+        env: "a
+    env: b"
+        continue-on-error: true' refuses "open quote behind a text block" "$VALUE_LINE         env: \"a" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        with:
+          - |
+            text
+          - "a
+    env: b"
+        continue-on-error: true' refuses "open quote behind a text block in a list" "$VALUE_LINE           - \"a" "$FIRST_STEP"
+
+# The column of a "?", a ":" or a "|" on its own does not tell how far its block reaches.
+UNREAD_LINE="jobs: unreadable value line:"
+PLANT='      - run: exit 1
+        env:
+          ?
+            |-
+              A
+          : "open
+    env: b"
+        continue-on-error: true' refuses "question mark on its own line" "$UNREAD_LINE           ?" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env:
+          ? A
+          : B: "open
+    env: b"
+        continue-on-error: true' refuses "key behind a question mark" "$UNREAD_LINE           ? A" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env:
+          : B: "open
+    env: b"
+        continue-on-error: true' refuses "mapping behind a colon" "$UNREAD_LINE           : B: \"open" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        with:
+          -
+            |-
+              A
+          - "open
+    env: b"
+        continue-on-error: true' refuses "text block below a bare dash" "$UNREAD_LINE             |-" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        with:
+          -
+            &x >-
+              A
+          - "open
+    env: b"
+        continue-on-error: true' refuses "text block with an anchor below a bare dash" "$UNREAD_LINE             &x >-" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        with:
+          - ? A
+          - "open
+    env: b"
+        continue-on-error: true' refuses "question mark behind a dash" "$UNREAD_LINE           - ? A" "$FIRST_STEP"
+
+# A comment behind an anchor, a tag or a plain value opens no block, so the quote below it counts.
+PLANT='      - run: exit 1
+        env:
+          !!str # y: |
+                    "open
+    env: b"
+        continue-on-error: true' refuses "open quote behind a tag and a comment" "$VALUE_LINE                     \"open" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env:
+          &x # y: |
+                    "open
+    env: b"
+        continue-on-error: true' refuses "open quote behind an anchor and a comment" "$VALUE_LINE                     \"open" "$FIRST_STEP"
+PLANT="      - run: exit 1
+        env:
+          !!str # y: |
+                    'open
+    env: b'
+        continue-on-error: true" refuses "open single quote behind a tag and a comment" "$VALUE_LINE                     'open" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        with:
+          - a # y: |' refuses "text block in the comment of a plain value" "$UNREAD_LINE           - a # y: |" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        with:
+          k: |x' refuses "text block with unknown marks" "$UNREAD_LINE           k: |x" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        with:
+          k: !<a> |' refuses "text block behind an unknown tag" "$UNREAD_LINE           k: !<a> |" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        with:
+          [a]: |' refuses "text block behind a bracketed key" "$UNREAD_LINE           [a]: |" "$FIRST_STEP"
+PLANT='      - run: exit 1
+        env: {A: g++}' refuses "sign outside the plain characters" "$VALUE_LINE         env: {A: g++}" "$FIRST_STEP"
+
+# From "jobs:" on, the name of the key is refused in each line but a comment.
+WORD_LINE="jobs: continue-on-error may stand only on a comment line:"
+PLANT='      - uses: docker://alpine
+        with:
+          continue-on-error: true' refuses "continue-on-error as an input" "$WORD_LINE           continue-on-error: true" "$FIRST_STEP"
+PLANT='      - run: |
+          continue-on-error: true' refuses "continue-on-error in a script" "$WORD_LINE           continue-on-error: true" "$FIRST_STEP"
+PLANT='      - run: |
+          "continue\x2don-error": true' refuses "escape code in a script" \
+  "jobs: an escape code can spell a key:           \"continue\\x2don-error\": true" "$FIRST_STEP"
+PLANT='      - run: exit 0 # continue-on-error' refuses "continue-on-error behind a command" \
+  "$WORD_LINE       - run: exit 0 # continue-on-error" "$FIRST_STEP"
+
+# The name in a comment, and text that looks like a value in a script, are no step key.
+PLANT='      - name: Words only
+        # continue-on-error: true
+        uses: docker://alpine
+        with:
+          list:
+            - |
+              text: "open
+            - # text: |
+              plain
+          more: >- # text
+            ? {open
+      - run: |
+          echo "a
+
+          b: [
+         last"
+      - &build
+        name: Named step
+        run: make first &&build
+        env: &build-env {A: b}
+      - *stop-draft' awk "$FIRST_STEP" "$WORKFLOW" > "$WORK/ci.yml"
+if cmp -s "$WORKFLOW" "$WORK/ci.yml"; then
+  echo "FAIL continue-on-error as text: the planted edit changed nothing" >&2
+  exit 1
+fi
+sh "$HERE/status.sh" "$WORK/ci.yml" > /dev/null
+accepted=$((accepted + 1))
+echo "ok   continue-on-error as text"
+
 echo "status check: $accepted accepted, $refused refused"
