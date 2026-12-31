@@ -1,6 +1,10 @@
 __pycache__/
 trivy-results/
 
+
+# Built documentation site
+/build/
+
 # BEGIN praetor private artifacts (praetorctl adopt)
 .workingdir/
 .workingdir2/
@@ -9,7 +13,7 @@ trivy-results/
 /.standards/cache/
 /.claude/settings.local.json
 /.standards-receipt.json
+/.codacy/
+.github/instructions/codacy.instructions.md
+.cursor/rules/codacy.mdc
 # END praetor private artifacts
-
-# Built documentation site
-/build/
